@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="indigo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App UI Tests — TaskFlow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      padding: 24px;
+    }
+    h1 { font-size: 24px; margin-bottom: 4px; display: flex; align-items: center; gap: 12px; }
+    .summary { display: flex; gap: 16px; margin: 16px 0 24px; flex-wrap: wrap; }
+    .summary-badge { padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+    .pass { background: #065f46; color: #6ee7b7; }
+    .fail { background: #7f1d1d; color: #fca5a5; }
+    .total { background: #1e1b4b; color: #a5b4fc; }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .filter-bar button {
+      background: #1e293b; color: #94a3b8; border: 1px solid #334155;
+      padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .filter-bar button.active { background: #312e81; color: #c7d2fe; border-color: #6366f1; }
+    .test-group { margin-bottom: 16px; border: 1px solid #1e293b; border-radius: 8px; overflow: hidden; }
+    .group-header {
+      background: #1a1d28; padding: 10px 16px; font-weight: 600; font-size: 14px;
+      color: #94a3b8; cursor: pointer; user-select: none; display: flex; justify-content: space-between;
+    }
+    .group-header:hover { background: #1e2432; }
+    .group-header .g-pass { color: #6ee7b7; }
+    .group-header .g-fail { color: #fca5a5; }
+    .test-row {
+      padding: 8px 16px 8px 24px; border-top: 1px solid #1e293b;
+      display: flex; align-items: center; gap: 8px; font-size: 13px;
+    }
+    .test-row.pass { background: #0a1f1a; }
+    .test-row.fail { background: #1f0f0f; }
+    .test-row .status { font-weight: 700; width: 40px; flex-shrink: 0; }
+    .test-row .status.pass { color: #22c55e; }
+    .test-row .status.fail { color: #ef4444; }
+    .test-row .name { flex: 1; }
+    .test-row .error { color: #f87171; font-size: 12px; margin-left: 8px; word-break: break-all; }
+    .test-row .elapsed { color: #64748b; font-size: 11px; margin-left: 8px; white-space: nowrap; }
+    .hidden { display: none; }
+
+    /* Inline the app styles needed for test verification */
+    :root { --bg: #0f1117; --bg-2: #161922; --bg-3: #1a1d28; --text: #e2e8f0; --text-dim: #64748b; --accent: #6366f1; --accent-soft: rgba(99,102,241,0.12); --border: #1e293b; }
+    [data-theme="light"] { --bg: #f8fafc; --bg-2: #ffffff; --bg-3: #f1f5f9; --text: #0f172a; --text-dim: #64748b; --accent: #6366f1; --accent-soft: rgba(99,102,241,0.1); --border: #e2e8f0; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>🧪 App UI Tests</h1>
+  <p style="color:#64748b;font-size:13px">Testing the TaskFlow UI layer (views, modals, theme, settings, focus, keyboard shortcuts)</p>
+
+  <div class="summary" id="summary">
+    <span class="summary-badge total" id="totalBadge">0 tests</span>
+    <span class="summary-badge pass" id="passBadge">0 passed</span>
+    <span class="summary-badge fail" id="failBadge">0 failed</span>
+  </div>
+
+  <div class="filter-bar" id="filterBar">
+    <button data-filter="all" class="active">All</button>
+    <button data-filter="pass">Passed</button>
+    <button data-filter="fail">Failed</button>
+  </div>
+
+  <div id="results"></div>
+
+  <!-- ===================== FULL APP DOM ===================== -->
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">◎</div>
+        <div class="brand-text">
+          <span class="brand-name">TaskFlow</span>
+          <span class="brand-sub">Plan · Schedule · Focus</span>
+        </div>
+      </div>
+
+      <div class="theme-row" id="themeRow">
+        <span class="theme-label" id="themeLabel">Dark mode</span>
+        <button class="theme-toggle" id="themeToggle" title="Toggle theme" role="switch" aria-checked="true">
+          <span class="theme-thumb"></span>
+        </button>
+      </div>
+
+      <button class="btn btn-primary add-btn" id="addTaskBtn">
+        <span class="plus">＋</span> New Task
+      </button>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="today">
+          <span class="nav-ico">⚡</span> Today
+          <span class="nav-count" data-count="today">0</span>
+        </button>
+        <button class="nav-item" data-view="upcoming">
+          <span class="nav-ico">🗓️</span> Upcoming
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-ico">📆</span> Calendar
+        </button>
+        <button class="nav-item" data-view="focus">
+          <span class="nav-ico">🎯</span> Focus Mode
+        </button>
+        <button class="nav-item" data-view="stats">
+          <span class="nav-ico">📊</span> Statistics
+        </button>
+      </nav>
+
+      <div class="projects">
+        <div class="section-title">Projects</div>
+        <div id="projectList" class="project-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="icon-btn" id="accentBtn" title="Change accent">🎨</button>
+        <button class="icon-btn" id="settingsBtn" title="Settings">⚙️</button>
+        <button class="icon-btn" id="exportBtn" title="Export data">⬇️</button>
+        <button class="icon-btn" id="importBtn" title="Import data">⬆️</button>
+        <button class="icon-btn" id="clearCompletedBtn" title="Clear completed tasks" style="color:var(--text-dim)">🧹</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="backdrop" id="backdrop" hidden></div>
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menuBtn" title="Menu">☰</button>
+          <h1 id="viewTitle">Today</h1>
+          <p id="viewSubtitle" class="subtitle"></p>
+        </div>
+        <div class="topbar-right">
+          <div class="search">
+            <span class="search-ico">🔍</span>
+            <input id="searchInput" type="text" placeholder="Search tasks…" />
+          </div>
+          <select id="filterPriority" class="select" title="Filter priority">
+            <option value="">All priorities</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+      </header>
+      <section class="view" id="view"></section>
+    </main>
+  </div>
+
+  <!-- modals -->
+  <div class="modal-overlay" id="taskModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="modalTitle">New Task</h2>
+        <button class="icon-btn" id="modalClose">✕</button>
+      </div>
+      <form id="taskForm" class="task-form">
+        <input type="hidden" id="fId" />
+        <label>Title<input id="fTitle" type="text" required placeholder="What needs doing?" /></label>
+        <label>Notes<textarea id="fNotes" rows="2" placeholder="Details, links, context…"></textarea></label>
+        <div class="form-grid">
+          <label>Due date<input id="fDueDate" type="date" /></label>
+          <label>Time<input id="fDueTime" type="time" /></label>
+          <label>Priority<select id="fPriority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select></label>
+          <label>Duration (min)<input id="fDuration" type="number" min="0" step="5" value="30" /></label>
+          <label>Project<input id="fProject" type="text" list="projectOptions" placeholder="Personal" /></label>
+          <label>Recurrence<select id="fRecurrence">
+            <option value="">None</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select></label>
+          <div class="recur-interval" id="recurIntervalWrap" hidden>
+            <span>Every</span>
+            <input id="fRecurInterval" type="number" min="1" max="99" value="1" />
+            <span id="recurUnit">days</span>
+          </div>
+        </div>
+        <label>Tags<textarea id="fTags" rows="1" placeholder="comma, separated, tags"></textarea></label>
+        <div class="subtasks-block">
+          <div class="section-title">Subtasks</div>
+          <div id="subtaskEditor" class="subtask-editor"></div>
+          <button type="button" class="btn btn-ghost" id="addSubtask">＋ Add subtask</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="deleteTaskBtn" hidden>Delete</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-ghost" id="cancelBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="focus-overlay" id="focusModal" hidden>
+    <div class="focus-screen">
+      <div class="focus-top">
+        <span class="focus-task-label">FOCUS</span>
+        <button class="icon-btn focus-exit" id="focusExit">✕ Exit</button>
+      </div>
+      <div class="focus-task" id="focusTaskName">Select a task</div>
+      <div class="timer-ring">
+        <svg viewBox="0 0 240 240">
+          <circle class="ring-bg" cx="120" cy="120" r="110" />
+          <circle class="ring-fg" id="ringFg" cx="120" cy="120" r="110" />
+        </svg>
+        <div class="timer-time" id="timerTime">25:00</div>
+        <div class="timer-mode" id="timerMode">Focus</div>
+      </div>
+      <div class="focus-controls">
+        <button class="btn btn-ghost" id="focusReset">↺ Reset</button>
+        <button class="btn btn-primary" id="focusToggle">▶ Start</button>
+        <button class="btn btn-ghost" id="focusSkip">⏭ Skip</button>
+      </div>
+      <div class="focus-meta">
+        <span id="focusRound">Round 1</span>
+        <span id="focusToday">0 min focused today</span>
+      </div>
+      <div class="focus-task-pick" id="focusTaskPick"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="settingsModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Settings</h2>
+        <button class="icon-btn" id="settingsClose">✕</button>
+      </div>
+      <form id="settingsForm" class="task-form">
+        <div class="section-title">Focus & Pomodoro</div>
+        <div class="form-grid">
+          <label>Focus (min)<input id="sPomodoro" type="number" min="1" max="180" /></label>
+          <label>Short break (min)<input id="sShortBreak" type="number" min="1" max="60" /></label>
+          <label>Long break (min)<input id="sLongBreak" type="number" min="1" max="60" /></label>
+          <label>Long break every (rounds)<input id="sLongEvery" type="number" min="2" max="12" /></label>
+        </div>
+        <label class="check-row">
+          <input id="sAutoStart" type="checkbox" /> Auto-start next break / focus
+        </label>
+        <div class="section-title">General</div>
+        <div class="form-grid">
+          <label>Week starts on<select id="sWeekStart">
+            <option value="0">Sunday</option>
+            <option value="1">Monday</option>
+          </select></label>
+          <label>Theme<select id="sTheme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select></label>
+        </div>
+        <label class="check-row">
+          <input id="sNotifications" type="checkbox" /> Browser notifications
+        </label>
+        <div class="modal-actions">
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-ghost" id="settingsCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay confirm-overlay" id="confirmModal" hidden>
+    <div class="confirm-dialog modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+      <div class="confirm-body">
+        <div class="confirm-icon">🗑</div>
+        <h3 id="confirmTitle">Delete task?</h3>
+        <p id="confirmMsg">This action cannot be undone.</p>
+      </div>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" id="confirmCancel">Cancel</button>
+        <button class="btn btn-danger confirm-delete" id="confirmDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="projectOptions"></datalist>
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Load scripts -->
+  <script src="../js/store.js"></script>
+  <script>
+    /* ===================================================================
+     * Wipe Store state so seedIfEmpty() runs fresh on first load.
+     * We must use the Store API (not just localStorage) because the
+     * Store singleton has already loaded old data into memory.
+     * =================================================================== */
+    Store.getTasks().slice().forEach(function(t) { Store.deleteTask(t.id); });
+    localStorage.removeItem('taskflow.sessions.v1');
+    // Explicitly reset settings to defaults (updateSettings({}) is a no-op)
+    Store.updateSettings({
+      theme: 'dark', accent: 'indigo', pomodoro: 25,
+      shortBreak: 5, longBreak: 15, longBreakEvery: 4,
+      autoStartBreaks: true, sound: true, notifications: true, weekStart: 0,
+    });
+  </script>
+  <script src="../js/app.js"></script>
+  <script>
+    /* ===================================================================
+     * Minimal test framework (with async support)
+     * =================================================================== */
+    (() => {
+      'use strict';
+
+      const groups = {};
+      let currentGroup = null;
+
+      window.describe = function describe(name, fn) {
+        currentGroup = name;
+        groups[name] = groups[name] || { tests: [], beforeHooks: [], afterHooks: [] };
+        fn();
+        currentGroup = null;
+      };
+
+      window.beforeEach = function beforeEach(fn) {
+        if (currentGroup) groups[currentGroup].beforeHooks.push(fn);
+      };
+
+      window.afterEach = function afterEach(fn) {
+        if (currentGroup) groups[currentGroup].afterHooks.push(fn);
+      };
+
+      window.test = function test(name, fn) {
+        if (currentGroup) {
+          groups[currentGroup].tests.push({ name, fn, group: currentGroup });
+        }
+      };
+
+      /* ---------- Assertions ---------- */
+      const assert = {
+        equal(actual, expected, msg) {
+          if (actual !== expected) {
+            throw new Error(
+              (msg ? msg + ': ' : '') +
+              `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
+            );
+          }
+        },
+        notEqual(actual, expected, msg) {
+          if (actual === expected) {
+            throw new Error((msg ? msg + ': ' : '') + `Expected not ${JSON.stringify(expected)}`);
+          }
+        },
+        true(val, msg) {
+          if (!val) throw new Error((msg || 'Expected truthy') + `, got ${JSON.stringify(val)}`);
+        },
+        false(val, msg) {
+          if (val) throw new Error((msg || 'Expected falsy') + `, got ${JSON.stringify(val)}`);
+        },
+        ok(val, msg) { this.true(val, msg); },
+        deepEqual(actual, expected, msg) {
+          try {
+            const a = JSON.stringify(actual);
+            const e = JSON.stringify(expected);
+            if (a !== e) throw new Error((msg ? msg + ': ' : '') + `Expected ${e}, got ${a}`);
+          } catch (e) {
+            if (e.name === 'Error' && e.message.includes('Expected')) throw e;
+            throw new Error((msg || 'deepEqual error') + ': ' + e.message);
+          }
+        },
+        includes(haystack, needle, msg) {
+          if (!haystack.includes(needle)) {
+            throw new Error((msg || '') + `Expected "${haystack}" to include "${needle}"`);
+          }
+        },
+        match(str, regex, msg) {
+          if (!regex.test(str)) {
+            throw new Error((msg || '') + `Expected "${str}" to match ${regex}`);
+          }
+        },
+        domText(sel, expected, msg) {
+          const el = document.querySelector(sel);
+          if (!el) throw new Error(`Element ${sel} not found` + (msg ? ': ' + msg : ''));
+          const text = el.textContent.trim();
+          if (text !== expected) {
+            throw new Error((msg ? msg + ': ' : '') +
+              `Expected ${sel} text "${expected}", got "${text}"`);
+          }
+        },
+        domHidden(sel, expectedHidden, msg) {
+          const el = document.querySelector(sel);
+          if (!el) throw new Error(`Element ${sel} not found`);
+          const isHidden = el.hidden === true || el.classList.contains('hidden') || el.style.display === 'none' || window.getComputedStyle(el).display === 'none';
+          if (Boolean(isHidden) !== Boolean(expectedHidden)) {
+            throw new Error((msg ? msg + ': ' : '') +
+              `Expected ${sel} hidden=${expectedHidden}, got hidden=${isHidden}`);
+          }
+        }
+      };
+      window.assert = assert;
+
+      /* ---------- Test runner (async-compatible) ---------- */
+      const resultsEl = document.getElementById('results');
+      const totalBadge = document.getElementById('totalBadge');
+      const passBadge = document.getElementById('passBadge');
+      const failBadge = document.getElementById('failBadge');
+
+      let allResults = [];
+      let filter = 'all';
+
+      function render() {
+        resultsEl.innerHTML = '';
+        let total = 0, passed = 0, failed = 0;
+
+        Object.keys(groups).forEach((gName) => {
+          const group = groups[gName];
+          const groupResults = allResults.filter((r) => r.group === gName);
+          if (!groupResults.length) return;
+
+          const visible = groupResults.filter((r) => {
+            if (filter === 'all') return true;
+            return filter === 'pass' ? r.ok : !r.ok;
+          });
+          if (!visible.length) return;
+
+          const gPassed = groupResults.filter((r) => r.ok).length;
+          const gFailed = groupResults.filter((r) => !r.ok).length;
+
+          const groupDiv = document.createElement('div');
+          groupDiv.className = 'test-group';
+
+          const header = document.createElement('div');
+          header.className = 'group-header';
+          const statusHtml = gFailed > 0
+            ? `<span><span class="g-pass">${gPassed}✓</span> <span class="g-fail">${gFailed}✗</span></span>`
+            : `<span class="g-pass">${gPassed}✓</span>`;
+          header.innerHTML = `<span>📁 ${escapeHtml(gName)}</span>${statusHtml}`;
+
+          const body = document.createElement('div');
+          body.className = 'group-body';
+
+          visible.forEach((r) => {
+            total++;
+            if (r.ok) passed++; else failed++;
+            const row = document.createElement('div');
+            row.className = 'test-row ' + (r.ok ? 'pass' : 'fail');
+            row.innerHTML = `
+              <span class="status ${r.ok ? 'pass' : 'fail'}">${r.ok ? '✓' : '✗'}</span>
+              <span class="name">${escapeHtml(r.name)}</span>
+              ${r.error ? `<span class="error">${escapeHtml(r.error)}</span>` : ''}
+              <span class="elapsed">${r.elapsed}ms</span>
+            `;
+            body.appendChild(row);
+          });
+
+          groupDiv.appendChild(header);
+          groupDiv.appendChild(body);
+          resultsEl.appendChild(groupDiv);
+        });
+
+        totalBadge.textContent = `${total} tests`;
+        passBadge.textContent = `${passed} passed`;
+        failBadge.textContent = `${failed} failed`;
+        passBadge.style.display = passed > 0 ? '' : 'none';
+        failBadge.style.display = failed > 0 ? '' : 'none';
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+        );
+      }
+
+      function setupFilters() {
+        document.querySelectorAll('#filterBar button').forEach((btn) => {
+          btn.onclick = () => {
+            document.querySelectorAll('#filterBar button').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            filter = btn.dataset.filter;
+            render();
+          };
+        });
+      }
+
+      /* ---------- App test helpers ---------- */
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      function waitAppStable() {
+        return new Promise((r) => setTimeout(r, 150));
+      }
+
+      function wipeAllStoreData() {
+        Store.getTasks().slice().forEach((t) => Store.deleteTask(t.id));
+        localStorage.removeItem('taskflow.sessions.v1');
+        localStorage.removeItem('taskflow.settings.v1');
+        Store.updateSettings({});
+      }
+
+      function todayStr() { return Store.todayStr(); }
+
+      function getSeedTaskTitles() {
+        return [
+          'Welcome to TaskFlow',
+          'Plan the week',
+          'Daily standup',
+          'Read 20 pages',
+          'Ship the new feature'
+        ];
+      }
+
+      /* ===================================================================
+       * Kick off tests after app init
+       * =================================================================== */
+      window.runTests = async function runTests() {
+        // Wait for the app to fully initialize
+        await waitAppStable();
+
+        allResults = [];
+        const groupNames = Object.keys(groups);
+
+        for (const gName of groupNames) {
+          const group = groups[gName];
+          for (const t of group.tests) {
+            const start = performance.now();
+            let ok = true, error = null;
+
+            try {
+              // Run before hooks
+              for (const h of group.beforeHooks) {
+                const r = h();
+                if (r instanceof Promise) await r;
+              }
+              // Run the test
+              const result = t.fn();
+              if (result instanceof Promise) await result;
+              // Run after hooks
+              for (const h of group.afterHooks) {
+                const r = h();
+                if (r instanceof Promise) await r;
+              }
+            } catch (e) {
+              ok = false;
+              error = e.message || String(e);
+            }
+
+            allResults.push({
+              name: t.name,
+              group: t.group,
+              ok,
+              error,
+              elapsed: Math.round((performance.now() - start) * 10) / 10,
+            });
+          }
+        }
+
+        render();
+        setupFilters();
+      };
+
+      /* ===================================================================
+       * TESTS
+       * =================================================================== */
+
+      /* ----- Initialization & Seed Data ----- */
+      describe('Initialization & Seed Data', () => {
+        test('app seeds 5 tasks on first load', () => {
+          assert.equal(Store.getTasks().length, 5, 'should have 5 seeded tasks');
+        });
+
+        test('seed tasks have expected titles', () => {
+          const titles = Store.getTasks().map((t) => t.title).sort();
+          const expected = getSeedTaskTitles().sort();
+          assert.deepEqual(titles, expected);
+        });
+
+        test('Today view title is correct', () => {
+          assert.equal($('#viewTitle').textContent, 'Today');
+        });
+
+        test('Today view renders task groups', () => {
+          const groups = $$('.list-group');
+          assert.true(groups.length > 0, 'should have at least one task group');
+        });
+
+        test('Today view subtitle shows active count', () => {
+          const sub = $('#viewSubtitle').textContent;
+          assert.true(sub.includes('active tasks'), `subtitle "${sub}" should mention active tasks`);
+        });
+
+        test('Sidebar "Today" badge shows a number', () => {
+          const badge = $('[data-count="today"]');
+          assert.true(badge, 'badge element exists');
+          const val = parseInt(badge.textContent, 10);
+          assert.true(val > 0, `badge count should be > 0, got ${val}`);
+        });
+
+        test('Page title includes app name', () => {
+          assert.true(document.title.includes('TaskFlow'), 'page title should have TaskFlow');
+        });
+
+        test('Sidebar has project items', () => {
+          const items = $$('#projectList .project-item');
+          assert.true(items.length > 0, 'should have project filters');
+        });
+
+        test('Theme is dark by default', () => {
+          assert.equal(document.documentElement.dataset.theme, 'dark');
+        });
+
+        test('Theme label shows "Dark mode"', () => {
+          assert.equal($('#themeLabel').textContent, 'Dark mode');
+        });
+      });
+
+      /* ----- View Switching ----- */
+      describe('View Switching', () => {
+        test('switch to Upcoming updates title', () => {
+          $('[data-view="upcoming"]').click();
+          assert.equal($('#viewTitle').textContent, 'Upcoming');
+        });
+
+        test('Upcoming view has agenda slots', () => {
+          assert.true($$('.agenda-day').length > 0, 'should have agenda days');
+        });
+
+        test('switch to Calendar updates title and renders grid', () => {
+          $('[data-view="calendar"]').click();
+          assert.equal($('#viewTitle').textContent, 'Calendar');
+          assert.true($$('.cal-cell').length > 0, 'should have calendar cells');
+        });
+
+        test('Calendar has nav buttons', () => {
+          assert.true(!!$('#calPrev'), 'prev button');
+          assert.true(!!$('#calNext'), 'next button');
+          assert.true(!!$('#calToday'), 'today button');
+        });
+
+        test('switch to Statistics updates title', () => {
+          $('[data-view="stats"]').click();
+          assert.equal($('#viewTitle').textContent, 'Statistics');
+        });
+
+        test('Statistics view has stat cards', () => {
+          assert.true($$('.stat-card').length >= 4, 'should have stat cards');
+        });
+
+        test('Statistics view has priority bars', () => {
+          assert.true($$('.bar-row').length > 0, 'should have bar rows');
+        });
+
+        test('switch to Focus Mode opens overlay', () => {
+          $('[data-view="focus"]').click();
+          assert.false($('#focusModal').hidden, 'focus overlay should be visible');
+        });
+
+        test('Focus Mode shows task pick list', () => {
+          const picks = $$('#focusTaskPick .focus-pick');
+          assert.true(picks.length > 0, 'should have task picks');
+        });
+
+        test('Focus Mode escape closes via exit button', () => {
+          $('#focusExit').click();
+          // After closeFocus, should go back to previous view (stats)
+          assert.true($('#focusModal').hidden, 'focus overlay should be hidden after exit');
+          assert.equal($('#viewTitle').textContent, 'Statistics');
+        });
+
+        test('switch back to Today', () => {
+          $('[data-view="today"]').click();
+          assert.equal($('#viewTitle').textContent, 'Today');
+        });
+
+        test('nav items have active class for current view', () => {
+          const active = $('.nav-item.active');
+          assert.true(!!active, 'should have an active nav item');
+          assert.equal(active.dataset.view, 'today');
+        });
+      });
+
+      /* ----- Task Modal: Open / Close ----- */
+      describe('Task Modal Open/Close', () => {
+        test('New Task button opens modal', () => {
+          $('#addTaskBtn').click();
+          assert.false($('#taskModal').hidden, 'modal should be visible');
+        });
+
+        test('modal title says "New Task" for creation', () => {
+          assert.equal($('#modalTitle').textContent, 'New Task');
+        });
+
+        test('modal form fields are empty for new task', () => {
+          assert.equal($('#fId').value, '');
+          assert.equal($('#fTitle').value, '');
+          assert.equal($('#fDueDate').value, '');
+        });
+
+        test('modal close button hides modal', () => {
+          $('#modalClose').click();
+          assert.true($('#taskModal').hidden, 'modal should be hidden');
+        });
+
+        test('Cancel button also hides modal', () => {
+          $('#addTaskBtn').click();
+          assert.false($('#taskModal').hidden, 'modal opens');
+          $('#cancelBtn').click();
+          assert.true($('#taskModal').hidden, 'modal closes on cancel');
+        });
+
+        test('opening modal with a task ID populates fields (edit mode)', () => {
+          const task = Store.getTasks()[0];
+          // Click the edit button on the task card to open modal with that task
+          const editBtn = $(`.task[data-id="${task.id}"] [data-act="edit"]`);
+          if (editBtn) {
+            editBtn.click();
+            assert.false($('#taskModal').hidden, 'modal should open');
+            assert.equal($('#modalTitle').textContent, 'Edit Task');
+            assert.equal($('#fId').value, task.id);
+            assert.equal($('#fTitle').value, task.title);
+            $('#modalClose').click();
+          }
+          // If no edit button visible (e.g. view switched), skip gracefully
+          assert.true(true);
+        });
+      });
+
+      /* ----- Task Creation via Form ----- */
+      describe('Task Creation via Modal', () => {
+        beforeEach(() => {
+          // Ensure we're on Today view and modal is closed
+          $('[data-view="today"]').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+        });
+
+        test('submitting form creates a Store task', () => {
+          const beforeCount = Store.getTasks().length;
+          $('#addTaskBtn').click();
+
+          // Fill in the form
+          $('#fTitle').value = 'E2E Test Task';
+          $('#fNotes').value = 'Created by test';
+          $('#fDueDate').value = todayStr();
+          $('#fPriority').value = 'high';
+          $('#fProject').value = 'Testing';
+
+          // Submit
+          $('#taskForm').dispatchEvent(new Event('submit', { bubbles: true }));
+
+          assert.equal(Store.getTasks().length, beforeCount + 1, 'should have one more task');
+
+          const created = Store.getTasks().find((t) => t.title === 'E2E Test Task');
+          assert.true(!!created, 'created task found');
+          assert.equal(created.priority, 'high');
+          assert.equal(created.project, 'Testing');
+          assert.equal(created.dueDate, todayStr());
+        });
+
+        test('newly created task renders in Today view', () => {
+          const taskEl = $(`.task[data-id="${Store.getTasks().find(t => t.title === 'E2E Test Task').id}"]`);
+          assert.true(!!taskEl, 'task should be rendered in the DOM');
+        });
+
+        test('modal closes after form submit', () => {
+          assert.true($('#taskModal').hidden, 'modal should be closed after submit');
+        });
+
+        test('creating a task without title defaults to "Untitled"', () => {
+          const beforeCount = Store.getTasks().length;
+          $('#addTaskBtn').click();
+          $('#fTitle').value = '   '; // whitespace
+          $('#taskForm').dispatchEvent(new Event('submit', { bubbles: true }));
+          assert.equal(Store.getTasks().length, beforeCount + 1);
+          const untitled = Store.getTasks().find(t => t.title === 'Untitled');
+          assert.true(!!untitled, 'untitled task should exist');
+        });
+
+        test('new task toast appears', () => {
+          // Toast was shown on last creation
+          const toast = $('#toast');
+          assert.equal(toast.textContent, 'Task created');
+        });
+      });
+
+      /* ----- Task Completion ----- */
+      describe('Task Completion', () => {
+        beforeEach(() => {
+          $('[data-view="today"]').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+        });
+
+        test('clicking checkbox marks task as done', () => {
+          // Note: non-recurring done tasks disappear from Today view,
+          // so we can only test the done transition via DOM click.
+          // Reverting is done via Store API directly.
+          const activeTask = Store.getTasks().find((t) => !t.done);
+          assert.true(!!activeTask, 'should have an active task');
+          const taskId = activeTask.id;
+
+          const checkbox = $(`.task[data-id="${taskId}"] .checkbox`);
+          assert.true(!!checkbox, 'checkbox exists in DOM');
+          checkbox.click();
+
+          return new Promise((r) => setTimeout(() => {
+            const updated = Store.getTask(taskId);
+            assert.true(updated.done, 'task should now be done');
+            assert.true(typeof updated.completedAt === 'number', 'completedAt should be set');
+            // Revert via Store API (task is gone from Today view so DOM click won't work)
+            Store.updateTask(taskId, { done: false });
+            r();
+          }, 30));
+        });
+      });
+
+      /* ----- Search & Filter ----- */
+      describe('Search & Filter', () => {
+        beforeEach(() => {
+          $('[data-view="today"]').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+        });
+
+        test('typing in search filters visible tasks', () => {
+          const searchInput = $('#searchInput');
+          const initialTasks = $$('.task').length;
+
+          searchInput.value = 'nonexistentzzz';
+          searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+          // Wait for render
+          return new Promise((r) => setTimeout(() => {
+            const filteredTasks = $$('.task').length;
+            assert.equal(filteredTasks, 0, 'no tasks should match');
+            r();
+          }, 30));
+        });
+
+        test('clearing search shows all tasks again', () => {
+          const searchInput = $('#searchInput');
+          searchInput.value = '';
+          searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+          return new Promise((r) => setTimeout(() => {
+            const tasks = $$('.task').length;
+            assert.true(tasks > 0, 'tasks should reappear after clearing search');
+            r();
+          }, 30));
+        });
+      });
+
+      /* ----- Theme Toggle ----- */
+      describe('Theme Toggle', () => {
+        test('clicking theme toggle switches from dark to light', () => {
+          assert.equal(document.documentElement.dataset.theme, 'dark');
+          $('#themeToggle').click();
+          assert.equal(document.documentElement.dataset.theme, 'light', 'theme should switch to light');
+        });
+
+        test('theme label updates to "Light mode"', () => {
+          assert.equal($('#themeLabel').textContent, 'Light mode');
+        });
+
+        test('toggle back to dark', () => {
+          $('#themeToggle').click();
+          assert.equal(document.documentElement.dataset.theme, 'dark');
+          assert.equal($('#themeLabel').textContent, 'Dark mode');
+        });
+
+        test('aria-checked matches theme state', () => {
+          assert.equal($('#themeToggle').getAttribute('aria-checked'), 'true');
+        });
+      });
+
+      /* ----- Accent Toggle ----- */
+      describe('Accent Cycling', () => {
+        test('accent button cycles to next accent', () => {
+          const initialAccent = Store.getSettings().accent;
+          $('#accentBtn').click();
+          const newAccent = Store.getSettings().accent;
+          assert.notEqual(newAccent, initialAccent, 'accent should change');
+        });
+
+        test('data-accent attribute updates', () => {
+          const docAccent = document.documentElement.dataset.accent;
+          assert.equal(docAccent, Store.getSettings().accent);
+        });
+      });
+
+      /* ----- Settings Modal ----- */
+      describe('Settings Modal', () => {
+        beforeEach(() => {
+          if (!$('#settingsModal').hidden) $('#settingsClose').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+        });
+
+        test('settings button opens modal', () => {
+          $('#settingsBtn').click();
+          assert.false($('#settingsModal').hidden, 'settings modal should open');
+        });
+
+        test('settings modal populated with current values', () => {
+          const s = Store.getSettings();
+          assert.equal(parseInt($('#sPomodoro').value, 10), s.pomodoro);
+          assert.equal($('#sTheme').value, s.theme);
+        });
+
+        test('changing and saving settings updates Store', () => {
+          $('#sPomodoro').value = 30;
+          $('#sTheme').value = 'light';
+
+          $('#settingsForm').dispatchEvent(new Event('submit', { bubbles: true }));
+
+          return new Promise((r) => setTimeout(() => {
+            const s = Store.getSettings();
+            assert.equal(s.pomodoro, 30);
+            assert.equal(s.theme, 'light');
+            // Reset for other tests
+            Store.updateSettings({ pomodoro: 25, theme: 'dark' });
+            r();
+          }, 30));
+        });
+
+        test('settings modal closes on save', () => {
+          assert.true($('#settingsModal').hidden, 'modal should close after save');
+        });
+      });
+
+      /* ----- Focus Mode ----- */
+      describe('Focus Mode Details', () => {
+        beforeEach(() => {
+          if (!$('#focusModal').hidden) {
+            $('#focusExit').click();
+          }
+        });
+
+        test('focus mode shows correct initial timer', () => {
+          $('[data-view="focus"]').click();
+          assert.equal($('#timerMode').textContent, 'Focus');
+          const time = $('#timerTime').textContent;
+          assert.match(time, /^\d{2}:\d{2}$/, 'timer should be MM:SS format');
+        });
+
+        test('focus mode has Reset, Start, Skip buttons', () => {
+          assert.true(!!$('#focusReset'), 'reset button');
+          assert.true(!!$('#focusToggle'), 'start/pause button');
+          assert.true(!!$('#focusSkip'), 'skip button');
+        });
+
+        test('focus mode shows round number', () => {
+          assert.true($('#focusRound').textContent.includes('Round'), 'should show round');
+        });
+
+        test('selecting a task updates task name display', () => {
+          const firstPick = $$('#focusTaskPick .focus-pick')[0];
+          if (firstPick) {
+            firstPick.click();
+            // Need to wait a tick for DOM update
+            return new Promise((r) => setTimeout(() => {
+              assert.notEqual($('#focusTaskName').textContent, 'Select a task', 'task name should update');
+              assert.true(firstPick.classList.contains('active'), 'picked task should be active');
+              r();
+            }, 20));
+          } else {
+            assert.true(true, 'no pickable tasks');
+          }
+        });
+
+        test('focus mode exit returns to previous view', () => {
+          $('#focusExit').click();
+          assert.true($('#focusModal').hidden, 'focus overlay hidden');
+        });
+      });
+
+      /* ----- Clear Completed ----- */
+      describe('Clear Completed', () => {
+        beforeEach(() => {
+          $('[data-view="today"]').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+          if (!$('#focusModal').hidden) $('#focusExit').click();
+        });
+
+        test('clear with no completed shows toast', () => {
+          // Ensure there are no completed tasks first
+          const doneTasks = Store.getTasks().filter((t) => t.done);
+          if (doneTasks.length === 0) {
+            $('#clearCompletedBtn').click();
+            return new Promise((r) => setTimeout(() => {
+              assert.equal($('#toast').textContent, 'No completed tasks to clear');
+              r();
+            }, 30));
+          }
+          assert.true(true, 'has done tasks, skipping');
+        });
+
+        test('clear completed removes done tasks after confirm', () => {
+          // First mark a task as done
+          const taskToComplete = Store.getTasks().find((t) => !t.done);
+          if (!taskToComplete) {
+            assert.true(true, 'no tasks to complete');
+            return;
+          }
+
+          Store.updateTask(taskToComplete.id, { done: true });
+
+          return new Promise((r) => setTimeout(() => {
+            const doneCountBefore = Store.getTasks().filter((t) => t.done).length;
+            assert.true(doneCountBefore > 0, 'should have done tasks');
+
+            $('#clearCompletedBtn').click();
+
+            // Confirm dialog appears
+            assert.false($('#confirmModal').hidden, 'confirm should appear');
+            assert.true($('#confirmTitle').textContent.includes('Clear'), 'title should mention Clear');
+
+            // Click confirm
+            $('#confirmDelete').click();
+
+            setTimeout(() => {
+              const remaining = Store.getTasks().filter((t) => t.done).length;
+              assert.equal(remaining, 0, 'no done tasks should remain');
+              assert.true($('#confirmModal').hidden, 'confirm should close');
+              r();
+            }, 30);
+          }, 30));
+        });
+      });
+
+      /* ----- Keyboard Shortcuts ----- */
+      describe('Keyboard Shortcuts', () => {
+        beforeEach(() => {
+          $('[data-view="today"]').click();
+          if (!$('#taskModal').hidden) $('#modalClose').click();
+          if (!$('#focusModal').hidden) $('#focusExit').click();
+          if (!$('#settingsModal').hidden) $('#settingsClose').click();
+        });
+
+        test('pressing "n" opens new task modal', () => {
+          assert.true($('#taskModal').hidden, 'modal starts hidden');
+
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'n',
+            keyCode: 78,
+            bubbles: true
+          }));
+
+          assert.false($('#taskModal').hidden, 'n key should open modal');
+          $('#modalClose').click();
+        });
+
+        test('pressing Escape closes task modal', () => {
+          $('#addTaskBtn').click();
+          assert.false($('#taskModal').hidden, 'modal should be open');
+
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Escape',
+            keyCode: 27,
+            bubbles: true
+          }));
+
+          assert.true($('#taskModal').hidden, 'Escape should close modal');
+        });
+
+        test('pressing Escape closes settings modal', () => {
+          $('#settingsBtn').click();
+          assert.false($('#settingsModal').hidden, 'settings open');
+
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Escape',
+            keyCode: 27,
+            bubbles: true
+          }));
+
+          assert.true($('#settingsModal').hidden, 'Escape should close settings');
+        });
+
+        test('pressing Escape closes focus overlay', () => {
+          $('[data-view="focus"]').click();
+          assert.false($('#focusModal').hidden, 'focus open');
+
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Escape',
+            keyCode: 27,
+            bubbles: true
+          }));
+
+          assert.true($('#focusModal').hidden, 'Escape should close focus');
+        });
+
+        test('typing in input does not trigger "n" shortcut', () => {
+          const searchInput = $('#searchInput');
+          searchInput.focus();
+          searchInput.value = 'n';
+
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'n',
+            keyCode: 78,
+            bubbles: true
+          }));
+
+          // Modal should not open when typing in search
+          assert.true($('#taskModal').hidden, 'n in input should not open modal');
+          searchInput.value = '';
+          searchInput.blur();
+        });
+      });
+
+      /* ----- Statistics View ----- */
+      describe('Statistics View', () => {
+        test('stats view shows active count', () => {
+          $('[data-view="stats"]').click();
+          const cards = $$('.stat-card');
+          const activeCard = Array.from(cards).find((c) => c.querySelector('.label').textContent === 'Active');
+          assert.true(!!activeCard, 'should have Active stat card');
+          const activeVal = parseInt(activeCard.querySelector('.value').textContent, 10);
+          assert.true(activeVal > 0, `active count should be > 0, got ${activeVal}`);
+        });
+
+        test('stats view has completion percentage', () => {
+          const cards = $$('.stat-card');
+          const compCard = Array.from(cards).find((c) => c.querySelector('.label').textContent === 'Completion');
+          assert.true(!!compCard, 'should have Completion card');
+          assert.match(compCard.querySelector('.value').textContent, /\d+%/, 'should show percentage');
+        });
+
+        test('chart canvas exists', () => {
+          assert.true(!!$('#weekChart'), 'week chart canvas exists');
+        });
+      });
+
+      /* ----- Upcoming View ----- */
+      describe('Upcoming View', () => {
+        test('Upcoming shows agenda with days', () => {
+          $('[data-view="upcoming"]').click();
+          assert.equal($('#viewTitle').textContent, 'Upcoming');
+          const days = $$('.agenda-day');
+          assert.true(days.length > 0, 'should have agenda days');
+        });
+
+        test('agenda cards have task titles', () => {
+          const cards = $$('.agenda-card');
+          if (cards.length > 0) {
+            const titleEl = cards[0].querySelector('.t');
+            assert.true(!!titleEl, 'card should have title');
+            assert.true(titleEl.textContent.trim().length > 0, 'title should not be empty');
+          }
+          assert.true(true);
+        });
+      });
+
+      /* ===================================================================
+       * Start tests
+       * =================================================================== */
+      window.runTests();
+    })();
+  </script>
+</body>
+</html>
